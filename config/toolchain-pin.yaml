@@ -10,7 +10,7 @@
 # table only.
 
 schema: 1
-updated: "2026-11-20"
+updated: "2026-12-03"
 updated_by: hermes-mac
 
 crg:
@@ -25,7 +25,9 @@ crg:
   reason: >-
     Fixes the uvx/multi-copy preference that let an older copy answer a newer graph,
     and makes `install --platform dsh` write the home-level $DSH_HOME/cordis.patch.yml
-    that only dsh 0.2.2-rc.5 composes. (`doctor` exists on main, not in 2.4.0.)
+    that only a dsh from this fork's master composes. (`doctor` exists on main, not in 2.4.0.)
+    Re-verified 2026-12-03 under dsh 0.2.3-alpha.3: a headless run starts the
+    `code-review-graph` MCP server with transport stdio, so the wiring still loads.
 
 embeddings:
   provider: "local"
@@ -40,8 +42,8 @@ embeddings:
     differently while every count you diff still matches. Same model, or semantic
     results stop being comparable.
   counts:                               # measured, not estimated
-    harness_mac: 146786                 # = nodes - File rows; the embedder takes every non-File node
-    harness_vm: 146784                  # 2 fewer Class nodes on that parse
+    harness_mac: 167045                 # = nodes - File rows; the embedder takes every non-File node
+    harness_vm: 167042                  # 3 fewer nodes on that parse
   verify: "list_graph_stats_tool reports 'Embeddings: N nodes embedded'; `status --json` has no embeddings key at all, so an absent key is not zero. N == nodes - File nodes, on both hosts."
   rule: >-
     Embedded set is EVERY node kind except File (YamlPath and JsonPath included - measured by
@@ -49,33 +51,40 @@ embeddings:
     YamlPath node). A rebuild prunes embeddings for removed nodes by itself: after the ignore-file
     rebuild the table held exactly the surviving nodes with 0 orphans, so no re-embed was needed.
 
-harness_graph:                          # measured 2026-11-20 at f3881ec040, after the ignore fix
-  files: 9505                            # exact on both hosts - the strongest single check
-  mac: {nodes: 156291, edges: 1939391, embeddings: 146786}
-  vm:  {nodes: 156289, edges: 1939387, embeddings: 146784}   # measured there, verified here
+harness_graph:                          # measured 2026-12-03 at 7229ee003f, after the ignore fix
+  files: 10752                           # exact on both hosts - the strongest single check
+  mac: {nodes: 177797, edges: 2197320, embeddings: 167045}
+  vm:  {nodes: 177794, edges: 2197315, embeddings: 167042}   # measured there, same sha
   residual: >-
-    2 nodes and 4 edges, and it is Class: the VM parses 12,970 where this host parses 12,972. Each
-    class carries one CONTAINS and one REFERENCES edge, so the edge delta is 2 + 2. Every other kind
-    matches exactly, at two different baselines, which is what makes it a parser difference rather
-    than drift.
+    3 nodes and 5 edges. At the previous baseline the same two hosts differed by 2 nodes and 4
+    edges and the delta was Class (2 CONTAINS + 2 REFERENCES); 3/5 is NOT 2-per-node, so this is
+    Class plus one node carrying a single edge (a Function/Test CONTAINS or TESTED_BY), not
+    Class-only. Confirm per-kind rather than from totals: this host parses Function 82,582 /
+    Test 51,855 / YamlPath 15,557 / Class 15,200 / File 10,752 / JsonPath 1,842 / DocSection 9
+    and CALLS 1,098,026 / TESTED_BY 759,895 / CONTAINS 166,244 / REFERENCES 114,710 /
+    IMPORTS_FROM 56,409 / INHERITS 2,036. Files match exactly, which is what makes the delta a
+    parser difference rather than drift.
   rule: >-
     Compare rebuild-to-rebuild only: a forget+update pass leaves ~3,000 CALLS/TESTED_BY edges behind
-    and the same tree then reports a smaller graph. The build summary's edge tally is pre-dedupe
-    (1,960,431 printed against 1,939,387 stored on the VM's rebuild) - quote status --json or
-    list_graph_stats_tool. Embeddings == nodes - File rows, and a rebuild prunes the orphans itself.
+    and the same tree then reports a smaller graph. The build summary's edge tally is pre-dedupe -
+    quote status --json or list_graph_stats_tool. Embeddings == nodes - File rows, and a rebuild
+    prunes the orphans itself; NEW nodes still need an `embed` pass (this rebuild added 37,283).
 
 dsh:
   repo: "rpmalouin/deepseek-harness"
-  sha: "f3881ec040"
-  version: "0.2.2-rc.5"
-  node_min: "24.9.0"
+  sha: "7229ee003f"
+  version: "0.2.3-alpha.3"
+  node_min: "26.13.1"
   pnpm: "11.28.5"
   build: each host builds its own node_modules — darwin and linux output is not shareable
   reason: >-
-    f3881ec040 is 8255317b0f plus two graph-noise commits: the .code-review-graphignore itself
-    (6817d90309) and the fix that made its package.json/tsconfig patterns actually match nested
-    paths (f3881ec040). A host on an earlier sha indexes 26,164 more nodes of build config and its
-    baseline is not comparable.
+    7229ee003f is the fork's sync point for upstream tag dsh-v0.2.3-alpha.3 (841f76d3c5): merge
+    825e35e503 brought 1,858 upstream commits / 7,651 files past dsh-v0.2.2-rc.5 (2e39e70496), and
+    7229ee003f records the sync in the docs. The merged package.json raises engines to
+    "^24.22.3 || >=26.13.1", so the old 24.9.0 floor no longer satisfies it; the previous fork tip
+    was f3881ec040. Rollback point: tag fork-presync-2026-12-03 (f3881ec040) — NOTE, measured
+    2026-12-03: that tag is NOT on the remote (only fork-presync-2026-11-20 is), so roll back by
+    sha, not by tag, until whoever created it pushes it.
 
 wrapper:
   path_in_repo: "shared/bin/dsh-wrapper.sh"

@@ -1,7 +1,7 @@
 ---
 name: deepseek-harness
 description: "Use for any coding task; delegates to the local dsh CLI."
-version: 1.3.4
+version: 1.3.5
 author: Ron Malouin
 license: MIT
 platforms: [linux, macos]
@@ -29,7 +29,7 @@ is a symlink to `/Volumes/BigData/Development`, so `pwd` inside the repo reports
 Both tools are pinned in `hermes-sync-bridge/config/toolchain-pin.yaml`. Read the pin instead of
 picking a version per session. As of 2026-11-20: code-review-graph **2.4.0** (graph schema 15; the
 9 -> 15 migration is forward-only, so both hosts move in one window), dsh at fork master
-**`8255317b0f`** = **0.2.2-rc.5**, node >= 24.9.0, pnpm 11.28.5.
+**`7229ee003f`** = **0.2.3-alpha.3**, node >= 26.13.1, pnpm 11.28.5.
 
 | | Mac | dockerVM |
 |---|---|---|
@@ -56,9 +56,10 @@ Rules earned by running it on both hosts:
 - Never copy a wrapper over `bin.js` with `cp`: `cp` follows the symlink and overwrites the build
   output. `rm` the link first, then copy.
 - The harness graph carries a `.code-review-graphignore` dropping `*.i18n.yaml`, `package.json`,
-  `tsconfig*.json` and `locale/`. At `f3881ec040` a **clean rebuild** lands on 9,505 files on both
-  hosts: 156,291 nodes / 1,939,391 edges here, 156,289 / 1,939,387 there — the same 2 nodes and 4
-  edges apart (2 extra `Class` nodes, which carry one `CONTAINS` and one `REFERENCES` each).
+  `tsconfig*.json` and `locale/`. At `7229ee003f` a **clean rebuild** lands on 10,752 files on both
+  hosts: 177,797 nodes / 2,197,320 edges here, 177,794 / 2,197,315 there — 3 nodes and 5 edges apart,
+  which is NOT 2-per-node and therefore Class plus one single-edge node, not Class-only. File counts
+  match exactly, and embeddings == nodes - File (167,045 here / 167,042 there).
   **A filename pattern needs a leading `*` or it only matches the repo root:** the matcher rewrites
   directory patterns to `**/<dir>/**` but sends everything else to `fnmatch` against the full relative
   path, where `*` crosses `/`. So `package.json` was inert while `*.i18n.yaml` worked, and the file
@@ -96,7 +97,7 @@ Rules earned by running it on both hosts:
 
 - Read the engine pins from the tree, never from this file: `grep -A3 engines package.json`
   and `grep packageManager package.json`. A release bump raises them (0.2.x needs
-  node ≥24.9.0), and the skill's numbers go stale the day it lands.
+  node ≥26.13.1), and the skill's numbers go stale the day it lands.
 - `pnpm` must be the version the root `packageManager` pin names: `corepack enable`, then
   `corepack prepare pnpm@<pin> --activate`. A pnpm older than the pin fails the install on
   lockfile drift, not with a message that names the cause.
@@ -200,7 +201,7 @@ pnpm run build && dsh --version
   text, which node then rejects as `SyntaxError: Invalid or unexpected token`. Remove the
   link, copy, `chmod 755`, then re-prove with `--version` both normally and under `env -i`.
 - **The launchd web job pins its own interpreter and goes stale.** An argv[0] of
-  `/Users/ron/.hermes/node/bin/node` keeps an old runtime (v22 against a 24.9.0 engine
+  `/Users/ron/.hermes/node/bin/node` keeps an old runtime (v22 against a 26.13.1 engine
   floor) and crash-loops under KeepAlive after an upgrade. Point argv[0] at a node that
   satisfies the tree's `engines`, `plutil -lint` the plist, and prove the argv by hand
   before bootstrapping — the gateway guard refuses `launchctl bootstrap` from inside a

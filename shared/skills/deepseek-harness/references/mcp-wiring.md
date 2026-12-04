@@ -3,7 +3,7 @@
 dsh builds its plugin tree from YAML patch layers. The order differs by line, and getting it
 wrong is silent:
 
-- **0.2.x (current pin: 0.2.2-rc.5)** — each bundle's patch, then the profile's
+- **0.2.x (current pin: 0.2.3-alpha.3)** — each bundle's patch, then the profile's
   `~/.dsh/profiles/<profile>/cordis.patch.yml`, then the **home-level**
   `$DSH_HOME/cordis.patch.yml` (default `~/.dsh/cordis.patch.yml`). The home file is composed for
   every profile, the desktop one included, so it is the right place for a server every profile needs.
