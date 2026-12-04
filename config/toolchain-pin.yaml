@@ -56,19 +56,20 @@ harness_graph:                          # measured 2026-12-03 at 7229ee003f, aft
   mac: {nodes: 177797, edges: 2197320, embeddings: 167045}
   vm:  {nodes: 177794, edges: 2197315, embeddings: 167042}   # measured there, same sha
   residual: >-
-    3 nodes and 5 edges. At the previous baseline the same two hosts differed by 2 nodes and 4
-    edges and the delta was Class (2 CONTAINS + 2 REFERENCES); 3/5 is NOT 2-per-node, so this is
-    Class plus one node carrying a single edge (a Function/Test CONTAINS or TESTED_BY), not
-    Class-only. Confirm per-kind rather than from totals: this host parses Function 82,582 /
-    Test 51,855 / YamlPath 15,557 / Class 15,200 / File 10,752 / JsonPath 1,842 / DocSection 9
-    and CALLS 1,098,026 / TESTED_BY 759,895 / CONTAINS 166,244 / REFERENCES 114,710 /
-    IMPORTS_FROM 56,409 / INHERITS 2,036. Files match exactly, which is what makes the delta a
-    parser difference rather than drift.
+    3 nodes and 5 edges, resolved per-kind by the VM's read-only graph (2026-12-03): Function +1
+    (82,582 vs 82,581) and Class +2 (15,200 vs 15,198), every other kind identical; edges
+    CONTAINS +3 (166,244 vs 166,241) and REFERENCES +2 (114,710 vs 114,708), everything else
+    identical. So the split is 3 CONTAINS + 2 REFERENCES — the parser emitted containment for
+    every extra node — and NOT "one node carrying a single edge", which was the wrong first
+    reading taken from totals alone. Totals do not settle it here: 3 nodes / 5 edges looks like a
+    2-per-node violation until you see which kinds moved.
   rule: >-
     Compare rebuild-to-rebuild only: a forget+update pass leaves ~3,000 CALLS/TESTED_BY edges behind
-    and the same tree then reports a smaller graph. The build summary's edge tally is pre-dedupe -
-    quote status --json or list_graph_stats_tool. Embeddings == nodes - File rows, and a rebuild
-    prunes the orphans itself; NEW nodes still need an `embed` pass (this rebuild added 37,283).
+    and the same tree then reports a smaller graph. The build summary's edge tally is pre-dedupe
+    (2,223,406 printed against 2,197,320 stored on the 2026-12-03 rebuild) — quote status --json or
+    list_graph_stats_tool. Embeddings == nodes - File rows, and a rebuild prunes the orphans itself;
+    NEW nodes still need an `embed` pass (that rebuild added 37,283). Files must match exactly
+    (10,752): that is what makes a node/edge residual a parser difference rather than drift.
 
 dsh:
   repo: "rpmalouin/deepseek-harness"
@@ -76,15 +77,22 @@ dsh:
   version: "0.2.3-alpha.3"
   node_min: "26.13.1"
   pnpm: "11.28.5"
-  build: each host builds its own node_modules — darwin and linux output is not shareable
+  build: >-
+    each host builds its own node_modules — darwin and linux output is not shareable. PIN THE NODE
+    EXPLICITLY (`PATH=/opt/homebrew/bin:$PATH`, or `DSH_NODE`): a shell that resolves a
+    Hermes-managed node first builds below the floor and pnpm only WARNS — measured here on
+    2026-12-03, when the first build ran on v22.23.1 while `node_min` was 26.13.1. The warning is
+    on stderr, so a tail-cut build log hides it; check that the build's own `node -v` printed the
+    floor or better before trusting the artifacts.
   reason: >-
     7229ee003f is the fork's sync point for upstream tag dsh-v0.2.3-alpha.3 (841f76d3c5): merge
     825e35e503 brought 1,858 upstream commits / 7,651 files past dsh-v0.2.2-rc.5 (2e39e70496), and
     7229ee003f records the sync in the docs. The merged package.json raises engines to
     "^24.22.3 || >=26.13.1", so the old 24.9.0 floor no longer satisfies it; the previous fork tip
-    was f3881ec040. Rollback point: tag fork-presync-2026-12-03 (f3881ec040) — NOTE, measured
-    2026-12-03: that tag is NOT on the remote (only fork-presync-2026-11-20 is), so roll back by
-    sha, not by tag, until whoever created it pushes it.
+    was f3881ec040. Rollback point: tag fork-presync-2026-12-03 = f3881ec040, on the remote and
+    verified there 2026-12-03 20:12 with ls-remote (earlier the same evening it was absent — the
+    fork owner pushed it rather than drop the claim from FORK.md, which was the right call because
+    the sentence names exactly that commit).
 
 wrapper:
   path_in_repo: "shared/bin/dsh-wrapper.sh"
