@@ -1,7 +1,7 @@
 ---
 name: deepseek-harness
 description: "Use for any coding task; delegates to the local dsh CLI."
-version: 1.3.5
+version: 1.3.6
 author: Ron Malouin
 license: MIT
 platforms: [linux, macos]
@@ -35,7 +35,7 @@ picking a version per session. As of 2026-11-20: code-review-graph **2.4.0** (gr
 |---|---|---|
 | wrapper | `~/.local/bin/dsh` (a copy, not a symlink) | `/usr/local/bin/dsh` |
 | checkout | `~/Data/Development/deepseek-harness` | `/appdata/deepseek-harness` |
-| node | `/opt/homebrew/bin/node` | `/root/.hermes/tools/node-*-linux-x64/bin/node`, off every login PATH |
+| node | `/opt/homebrew/bin/node` | `/usr/local/bin/node` → `/root/.hermes/tools/node-26.14.0-linux-x64/bin/node` (symlinked 2026-12-03; before that no shell on the box had node at all, so builds only worked with a hand-exported PATH) |
 | permission mode | `workspace-write` works here | `danger-full-access` only; workspace-write has no usable backend |
 | key file | `~/.hermes/.env` | `/root/.hermes/.env` |
 | CRG runtime | `~/.local/venvs/crg/bin/python3` | `/usr/bin/python3` (PEP 668: pip needs `--break-system-packages`) |
@@ -338,7 +338,11 @@ worktree.
   `pnpm run build`; re-run `pnpm run build` and the bins resolve.
 - **`node: not found` from a cron job or `env -i` shell** — a wrapper that execs a bare `node`
   only works inside a session whose PATH carries the interpreter; on dockerVM node lives at
-  `/root/.hermes/tools/node-*-linux-x64/bin/node` and no login shell has it. Resolve the
+  `/root/.hermes/tools/node-*-linux-x64/bin/node` and, until 2026-12-03, no login shell had it —
+  `node`, `npm` and `npx` are now symlinked from `/usr/local/bin`, and `pnpm` points at
+  `/root/.hermes/tools/pnpm-11.28.5-linux-x64/bin/pnpm` because the box shipped a standalone
+  `@pnpm/exe` 12.15.0 that ignored the `packageManager` pin. Take the version from `node -v` in the
+  shell that runs the build. Resolve the
   interpreter explicitly (DSH_NODE, then the highest Hermes-managed node, then system paths,
   then PATH) and default `HOME`, or the failure reads as a broken checkout when it is a
   broken PATH. Prove it with `env -i <wrapper> --version`, never from an interactive shell.
